@@ -1,7 +1,6 @@
 package com.muyu.potion;
 
 import com.muyu.potion.client.ClientSetup;
-import com.muyu.potion.command.CommandEventHandler;
 import com.muyu.config.ClientConfig;
 import com.muyu.potion.init.ModItems;
 import net.neoforged.api.distmarker.Dist;
@@ -39,7 +38,7 @@ public class AstralPotionMod {
         }
 
         NeoForge.EVENT_BUS.register(AstralEventHandler.class);
-        NeoForge.EVENT_BUS.register(CommandEventHandler.class);
+        // /astral 命令改为纯客户端命令，注册在 ClientSetup 的 RegisterClientCommandsEvent 中
     }
 
     private void commonSetup(final FMLCommonSetupEvent event) {

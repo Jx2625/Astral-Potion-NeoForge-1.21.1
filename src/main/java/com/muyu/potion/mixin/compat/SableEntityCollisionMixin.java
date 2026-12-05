@@ -1,7 +1,7 @@
 package com.muyu.potion.mixin.compat;
 
 import com.muyu.potion.AnimusEffect;
-import com.muyu.potion.SpectreEffect;
+import com.muyu.potion.compat.SableCompat;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.player.Player;
@@ -14,15 +14,19 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /**
  * 兼容 Mixin：让灵息效果穿过 Sable 物理结构（航空学子维度）。
  *
- * 原理：Sable 的 SubLevelEntityCollision.collide() 会尊重实体的 noPhysics 标记。
- * 在 Entity.move() 的 HEAD 处设置 noPhysics，确保在 Sable 的碰撞检测
- * 读取该标记之前就已经生效，从而让玩家穿过子维度。
+ * 【当前策略】只在“玩家处于子维度作用范围内”时设置 noPhysics。
+ * - 原版维度（主世界/下界/末地）：不碰 noPhysics，全部交给 BlockStateBaseMixin，
+ *   因此 OMIT_SPECTRE 黑名单（基岩等）重新生效；
+ * - Sable 子维度内：noPhysics = true，穿透航空学结构（子维度内黑名单暂不生效）。
  *
- * noPhysics 的完整生命周期（设置 + 恢复）全部由本类管理。
- * AstralEventHandler 只负责灵息效果的飞行能力，不再碰 noPhysics。
+ * 【为什么还是 noPhysics】Sable 2.x 的 SubLevelEntityCollision 完全不读 noPhysics，
+ * 真正生效的是原版 Entity.move 的 noPhysics 分支（整段跳过 collide）。Sable 的公开 API
+ * 没有“实体-子维度碰撞开关”，所以子维度内只能沿用这个总开关。
  *
- * 【范围限定】只有灵息效果会穿过 Sable 物理结构。
- * 魂体效果不穿透 Sable 结构，只穿透原版方块（由 BlockStateBaseMixin 处理）。
+ * 【检测方式】Sable.HELPER.getAllIntersecting(level, 玩家AABB) 非空即视为在子维度范围内。
+ * 详见 {@link SableCompat}（纯反射，无编译依赖；没装 Sable 时自动降级）。
+ *
+ * 【范围限定】只有灵息效果会穿过 Sable 物理结构；魂体效果不穿透。
  */
 @Mixin(Entity.class)
 public abstract class SableEntityCollisionMixin {
@@ -31,20 +35,20 @@ public abstract class SableEntityCollisionMixin {
             method = "move(Lnet/minecraft/world/entity/MoverType;Lnet/minecraft/world/phys/Vec3;)V",
             at = @At("HEAD")
     )
-    private void astral$applyNoclipForSubLevels(MoverType type, Vec3 pos, CallbackInfo ci) {
+    private void astral$applyNoclipForSubLevels(final MoverType type, final Vec3 pos, final CallbackInfo ci) {
         if (!((Object) this instanceof Player player)) {
             return;
         }
 
-        //旁观者模式由原版维持 noPhysics = true，不覆盖
+        // 旁观者模式由原版维持 noPhysics = true，不覆盖
         if (player.isSpectator()) {
             return;
         }
 
-        boolean hasAnimus = player.hasEffect(AnimusEffect.ANIMUS);
+        final boolean hasAnimus = player.hasEffect(AnimusEffect.ANIMUS);
 
-        // 只有灵息效果才设置 noPhysics 以穿透 Sable 结构
-        // 魂体效果不处理，保持 Sable 结构对其的碰撞
-        player.noPhysics = hasAnimus;
+        // 只有“灵息 + 处于子维度范围内”才关闭碰撞；
+        // 离开子维度后下一 tick 自动恢复，黑名单在主世界重新生效。
+        player.noPhysics = hasAnimus && SableCompat.isInsideSubLevel(player, pos);
     }
 }
