@@ -47,8 +47,12 @@ public abstract class SableEntityCollisionMixin {
 
         final boolean hasAnimus = player.hasEffect(AnimusEffect.ANIMUS);
 
-        // 只有“灵息 + 处于子维度范围内”才关闭碰撞；
-        // 离开子维度后下一 tick 自动恢复，黑名单在主世界重新生效。
-        player.noPhysics = hasAnimus && SableCompat.isInsideSubLevel(player, pos);
+        // 只在“灵息 + 处于子维度范围内”时打开 noPhysics，不去写 false：
+        // - 原版 Player#tick 开头每 tick 都会执行 noPhysics = isSpectator()，离开子维度或效果结束后
+        //   由原版自动复位，不需要我们清；
+        // - 这样也不会覆盖其他模组设置的 noPhysics（穿墙/幽灵类效果）。
+        if (hasAnimus && SableCompat.isInsideSubLevel(player, pos)) {
+            player.noPhysics = true;
+        }
     }
 }

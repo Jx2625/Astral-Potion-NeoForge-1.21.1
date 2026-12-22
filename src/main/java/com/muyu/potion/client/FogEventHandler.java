@@ -6,6 +6,7 @@ import com.muyu.config.ClientConfig;
 import com.muyu.config.ClientConfig.AstralVisionMode;
 import net.minecraft.client.Camera;
 import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.block.RenderShape;
@@ -22,47 +23,71 @@ import org.jetbrains.annotations.Nullable;
 @OnlyIn(Dist.CLIENT)
 public class FogEventHandler {
 
-    // 雾效距离渐变值
-    private float spectreDistance = 24.0F;
+    /** 过渡速度：被挡时 4 tick 收缩到位，离开后 20 tick 恢复正常 */
+    private static final float SHRINK_STEP = 0.25F;
+    private static final float GROW_STEP = 0.05F;
+
+    /** 0 = 原版雾效，1 = 被方块遮挡时的目标雾效；按 tick 平滑过渡 */
+    private float astral$blend = 0.0F;
+    private int astral$lastEntityId = Integer.MIN_VALUE;
+    private Object astral$lastLevel = null;
+    private AstralVisionMode astral$lastMode = null;
 
     @SubscribeEvent
     public void onRenderFog(ViewportEvent.RenderFog event) {
         Camera camera = event.getCamera();
         Entity entity = camera.getEntity();
 
-        if (!(entity instanceof LivingEntity livingEntity)) return;
-        if (!spectre$renderShadowPhase(livingEntity)) return;
+        if (!(entity instanceof LivingEntity livingEntity) || !spectre$renderShadowPhase(livingEntity)) {
+            astral$reset();
+            return;
+        }
 
         AstralVisionMode mode = ClientConfig.ASTRAL_VISION_MODE.get();
 
-        // SPECTATOR 模式：完全禁用雾效（原 XRAY 也走这里）
+        // 切换模式/实体/维度时重置过渡，避免残留上一段状态的雾距
+        if (mode != astral$lastMode
+                || entity.getId() != astral$lastEntityId
+                || livingEntity.level() != astral$lastLevel) {
+            astral$blend = 0.0F;
+            astral$lastMode = mode;
+            astral$lastEntityId = entity.getId();
+            astral$lastLevel = livingEntity.level();
+        }
+
+        // SPECTATOR 模式：完全禁用雾效（原设计，水下/岩浆雾也一并禁用）
         if (mode == AstralVisionMode.SPECTATOR) {
+            astral$blend = 0.0F;
             event.setNearPlaneDistance(Float.MAX_VALUE);
             event.setFarPlaneDistance(Float.MAX_VALUE);
             event.setCanceled(true);
             return;
         }
 
-        // FADE 模式
         boolean lock = spectre$getViewBlockingState(livingEntity) != null;
+        astral$blend = lock
+                ? Math.min(1.0F, astral$blend + SHRINK_STEP)
+                : Math.max(0.0F, astral$blend - GROW_STEP);
 
-        if (mode == AstralVisionMode.FADE && lock) {
-            event.setNearPlaneDistance(8.0f);
-            event.setFarPlaneDistance(32.0f);
-            event.setCanceled(true);
+        if (astral$blend <= 0.0F) {
+            // 完全交还原版雾效
             return;
         }
 
-        // 动态雾效距离调整
-        float defaultFarPlane = event.getFarPlaneDistance();
+        // FADE 目标：较宽的雾（8/32）；VANILLA 目标：黑屏 + 雾收缩（9/12）
+        final float targetNear = mode == AstralVisionMode.FADE ? 8.0F : 9.0F;
+        final float targetFar = mode == AstralVisionMode.FADE ? 32.0F : 12.0F;
 
-        if (spectreDistance == defaultFarPlane && !lock) return;
-        if (spectreDistance > 12 && lock) spectreDistance -= 2.0F;
-        if (!lock && spectreDistance < defaultFarPlane) spectreDistance += 1.0F;
-
-        event.setNearPlaneDistance(spectreDistance * 0.75f);
-        event.setFarPlaneDistance(spectreDistance);
+        event.setNearPlaneDistance(Mth.lerp(astral$blend, event.getNearPlaneDistance(), targetNear));
+        event.setFarPlaneDistance(Mth.lerp(astral$blend, event.getFarPlaneDistance(), targetFar));
         event.setCanceled(true);
+    }
+
+    private void astral$reset() {
+        astral$blend = 0.0F;
+        astral$lastEntityId = Integer.MIN_VALUE;
+        astral$lastLevel = null;
+        astral$lastMode = null;
     }
 
     private boolean spectre$renderShadowPhase(LivingEntity entity) {

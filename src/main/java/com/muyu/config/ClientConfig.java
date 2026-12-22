@@ -6,6 +6,7 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 public class ClientConfig {
     public static final ModConfigSpec SPEC;
     public static final ModConfigSpec.EnumValue<AstralVisionMode> ASTRAL_VISION_MODE;
+    public static final ModConfigSpec.BooleanValue SKIP_CAMERA_BLOCK_ZOOM;
 
     public enum AstralVisionMode {
         VANILLA,    // 黑屏+雾收缩
@@ -20,6 +21,9 @@ public class ClientConfig {
 
         ASTRAL_VISION_MODE = builder
                 .defineEnum("astralVisionMode", AstralVisionMode.SPECTATOR);
+
+        SKIP_CAMERA_BLOCK_ZOOM = builder
+                .define("skipCameraBlockZoom", true);
 
         builder.pop();
         SPEC = builder.build();

@@ -27,6 +27,8 @@
   "astralpotion.configuration.client": "Astral Potion 客户端配置",
   "astralpotion.configuration.astralVisionMode": "视觉模式",
   "astralpotion.configuration.astralVisionMode.tooltip": "魂体/灵息状态下的视觉模式\nVANILLA - 原版黑屏效果（沉浸但影响导航）\nSPECTATOR - 旁观者式完全透明（直接跳过视锥剔除，渲染所有已加载区块，性能开销大）\nFADE - 半透明淡化（平衡方案）",
+  "astralpotion.configuration.skipCameraBlockZoom": "跳过第三人称相机方块遮挡",
+  "astralpotion.configuration.skipCameraBlockZoom.tooltip": "魂体/灵息状态下，第三人称相机忽略方块遮挡，避免在墙内切换视角时相机贴到玩家头部",
   "astralpotion.configuration.section.client": "客户端",
   "astralpotion.configuration.section.client.tooltip": "客户端视觉设置"
 }

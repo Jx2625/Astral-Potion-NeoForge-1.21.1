@@ -27,6 +27,8 @@
   "astralpotion.configuration.client": "Astral Potion Client Config",
   "astralpotion.configuration.astralVisionMode": "Vision Mode",
   "astralpotion.configuration.astralVisionMode.tooltip": "Astral vision mode for spectre/animus effects\nVANILLA - Vanilla black screen effect\nSPECTATOR - Spectator-style full transparency\nFADE - Semi-transparent fade",
+  "astralpotion.configuration.skipCameraBlockZoom": "Skip Third-Person Camera Block Occlusion",
+  "astralpotion.configuration.skipCameraBlockZoom.tooltip": "While the local player has Spectre or Animus, the third-person camera ignores block occlusion so it does not snap into the player's head when switching perspective inside a wall.",
   "astralpotion.configuration.section.client": "Client",
   "astralpotion.configuration.section.client.tooltip": "Client visual settings"
 }

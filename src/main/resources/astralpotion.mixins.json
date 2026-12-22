@@ -5,6 +5,7 @@
   "compatibilityLevel": "JAVA_21",
   "refmap": "astralpotion.refmap.json",
   "client": [
+    "client.CameraMixin",
     "client.LevelRendererSetupRenderMixin"
   ],
   "mixins": [
